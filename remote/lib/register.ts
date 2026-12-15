@@ -58,7 +58,7 @@ export async function checkSdkAdvisoriesRemote(args: { lockfiles?: { file_name: 
 }
 
 export const INSTRUCTIONS =
-  "x402 Security Check: checks the code of an x402 seller's API server (the side that returns 402 and settles payments) on 11 items. " +
+  "x402 Security Check: checks the code of an x402 seller's API server (the side that returns 402 and settles payments) on 13 items. " +
   "x402_security_check returns the check procedure and read_repository reads a public GitHub repository's relevant files. The other tools are read-only checks used as evidence: SDK advisories in lockfiles, " +
   "a live 402, facilitator signers, Seller Probe purchase records and the list of 25 x402 issues. No tool pays, signs or holds keys.";
 
@@ -68,9 +68,9 @@ export function registerAll(server: Server) {
     {
       title: "x402 security check procedure",
       description:
-        "Returns the procedure for an x402 security check (x402 セキュリティチェック・点検) of a seller's API server code: scope, the 11 items " +
+        "Returns the procedure for an x402 security check (x402 セキュリティチェック・点検) of a seller's API server code: scope, the 13 items " +
         "(input checks before settle, 402 contents, payment order, replays, payment/resource match, caching, expiry, facilitator results, " +
-        "payment response header, SDK advisories, secrets), severity levels and the report format. Same text as the x402-security-check skill.",
+        "payment response header, SDK advisories, secrets, paid data on free paths, admin routes and unpaid-request limits), severity levels and the report format. Same text as the x402-security-check skill.",
       inputSchema: z.object({}),
       annotations: { title: "x402 security check procedure", ...readOnly(false) },
     },
@@ -170,7 +170,7 @@ export function registerAll(server: Server) {
       title: "List x402 issues",
       description:
         "Returns the 25 x402 per-call issues (B1-B7, S1-S9, F1-F4, K1-K3, C1-C2) with ID, summary, payment stage, layer, who loses, and the " +
-        "check items (1-11) each maps to.",
+        "check items (1-13) each maps to.",
       inputSchema: z.object({}),
       annotations: { title: "List x402 issues", ...readOnly(false) },
     },

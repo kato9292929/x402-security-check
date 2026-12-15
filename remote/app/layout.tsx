@@ -3,7 +3,7 @@ import "./globals.css";
 
 export const metadata = {
   title: "x402 Security Check",
-  description: "A connector that checks the code of an x402 seller's API server on 11 items, from claude.ai.",
+  description: "A connector that checks the code of an x402 seller's API server on 13 items, from claude.ai.",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

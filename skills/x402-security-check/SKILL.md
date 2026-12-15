@@ -1,6 +1,6 @@
 ---
 name: "x402-security-check"
-description: "Security check of an x402 seller API server's code on 11 items (402 contents, input checks before settle, payment order, replays, caching, facilitator results, SDK advisories). Use for x402 checks."
+description: "Security check of an x402 seller API server's code on 13 items (402 contents, input checks before settle, payment order, replays, caching, facilitator results, SDK, free paths). Use for x402 checks."
 ---
 
 # x402 セキュリティチェック（seller版）
@@ -83,6 +83,7 @@ x402-security-check の MCP のツールが使えるときは、次の項目で�
    - 支払いの `resource` と、実際のリクエストのURLが一致するかを確かめているか。
    - 支払いの `accepted`（scheme・network・amount・asset・payTo）が、自分が402で提示した条件と一致するかを確かめているか。
    - 再取得の経路（支払い済みの buyer に中身を返し直す経路）でも、支払いとURLの組を確かめているか。記録が無いときに「同じ額の支払いがチェーン上にあるか」だけで返していないか。
+   - 再取得の本人確認が、チェーン上に公開されている情報（確定済みの取引とその署名）だけで通らないか。
 
 6. **キャッシュ**（S8）
    - 有料の応答に `Cache-Control: no-store, private` が付いているか。再取得の応答だけでなく、通常の有料の応答にも付いているか。
@@ -110,6 +111,15 @@ x402-security-check の MCP のツールが使えるときは、次の項目で�
 11. **秘密情報**
     - 秘密鍵・APIキー・`.env` の値がコード・ログ・エラーメッセージに出ていないか。
 
+### E. 決済の外の経路
+
+12. **有料のデータが無料の経路から出ない**（―）
+    - MCP サーバー・別の API・無料のエンドポイント・公開リポジトリのデータファイルが、有料の API と同じデータを返していないか。
+
+13. **決済以外の管理用の経路**（―）
+    - 売上の記録などの管理用の経路に認証があるか。
+    - 未払いのリクエストに回数の制限があるか。
+
 ## 重大度の基準
 
 - Critical：支払わずに中身が取れる、または他人の資金が動く
@@ -129,6 +139,7 @@ x402-security-check の MCP のツールが使えるときは、次の項目で�
 直し方（1〜2行）
 ```
 
+- 課題IDが無い項目は、課題IDの欄を「―」にする。
 - 最初に件数（Critical n / High n / Medium n / Low n / 要確認 n）を書く。問題がなければ「指摘なし」とだけ書く。
 - 問題がなかった項目は、根拠を1行ずつ書く。
 - 最後に、「対象なし」とした項目の番号を1行で並べる。

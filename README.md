@@ -1,6 +1,6 @@
 # x402 Security Check
 
-Checks the code of an x402 seller's API server — the side that answers 402 and settles per-call payments — on 11 items: the contents of the 402, input checks before settlement, payment order, replays, caching, facilitator results, SDK advisories and more. It finds the problems a smart-contract audit does not: ones where the seller gives data away unpaid, and ones where a buyer pays and gets nothing.
+Checks the code of an x402 seller's API server — the side that answers 402 and settles per-call payments — on 13 items: the contents of the 402, input checks before settlement, payment order, replays, caching, facilitator results, SDK advisories, paid data leaking through free paths, admin routes and more. It finds the problems a smart-contract audit does not: ones where the seller gives data away unpaid, and ones where a buyer pays and gets nothing.
 
 It comes in two forms that share the same code:
 
@@ -44,7 +44,7 @@ All tools are read-only. None of them pays, signs, or receives or holds private 
 
 | Tool | Input | Returns | Item |
 | - | - | - | - |
-| `x402_security_check` (connector) | — | The check procedure: scope, the 11 items, severity levels, report format | all |
+| `x402_security_check` (connector) | — | The check procedure: scope, the 13 items, severity levels, report format | all |
 | `read_repository` (connector) | public GitHub URL, optional `paths` | x402 source files and hosting / framework configuration with line numbers (up to 35,000 characters), files the x402 code imports, lockfile names; with `paths`, those files | all |
 | `check_sdk_advisories` | plugin: repository path; connector: lockfile contents or a public GitHub URL | x402 SDK versions found in lockfiles (npm, pnpm, yarn, pip, poetry, uv, Pipfile, go.sum) and the ones older than the fixed version in `data/advisories.json`, with file, line and text | 10 |
 | `inspect_402` | URL, method (GET/HEAD/POST), optional body, optional listed price | The status without any payment header and the decoded `PAYMENT-REQUIRED` (v2 header or v1 body). Per `accepts` entry: amount in token units, network/asset match, the token's EIP-712 name/version (and `DOMAIN_SEPARATOR` when present) read over a public RPC and compared with `extra`, and whether an input definition is published. Other statuses are returned as they are | 2 |
@@ -170,7 +170,7 @@ Run on 2026-11-20 against a public Base Sepolia demo seller, over MCP stdio, wit
 
 ## Scope
 
-The check covers the seller's API server code: HTTP handlers, x402 middleware settings, CDN and hosting settings, and dependencies. It is limited to 11 items and is not a full security audit; no findings does not mean no vulnerabilities. Token contracts, buyer-side code and production settings that are not in the repository are not covered.
+The check covers the seller's API server code: HTTP handlers, x402 middleware settings, CDN and hosting settings, and dependencies. It is limited to 13 items and is not a full security audit; no findings does not mean no vulnerabilities. Token contracts, buyer-side code and production settings that are not in the repository are not covered.
 
 ## How it fits with other x402 Inc. products
 
