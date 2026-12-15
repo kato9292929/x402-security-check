@@ -10,6 +10,10 @@ if [ ! -d node_modules ]; then
   echo "node_modules is missing: run npm ci first" >&2
   exit 1
 fi
+if [ ! -d dynamic/node_modules ]; then
+  echo "dynamic/node_modules is missing: run npm ci --prefix dynamic first" >&2
+  exit 1
+fi
 
 step "typecheck (server, tests, scripts)"
 npx tsc -p tsconfig.json --noEmit
@@ -25,7 +29,7 @@ if ! diff -r "$tmp/dist" server/dist >/dev/null; then
   exit 1
 fi
 
-step "tests"
+step "tests (including dynamic/: targets, limits, secrets, tampered payments against mocks)"
 npx vitest run
 
 step "versions"

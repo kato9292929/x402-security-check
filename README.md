@@ -38,6 +38,16 @@ The marketplace `x402inc` is shared with AgentPay402 MCP. Start a new session, t
 
 The skill works without the MCP tools: it then judges from the code and settings alone. With the tools, it adds evidence.
 
+## Dynamic check (Claude Code only)
+
+The plugin also has the skill `x402-dynamic-check` (`/x402-dynamic-check`). It sends real requests, and with a test wallet real payments, to a live seller and records whether each defense holds. It follows a written procedure per target: for JIN, [`docs/dynamic/jin-procedure.md`](docs/dynamic/jin-procedure.md) (case IDs 1-1 to 6-7). It is not part of the claude.ai connector.
+
+- Requests go only to hosts listed in [`dynamic/targets.json`](dynamic/targets.json) (now `jin.x402jp.com`); any other host stops the run before anything is sent.
+- Unpaid cases need nothing: `node dynamic/run.mjs --host jin.x402jp.com`.
+- Paid cases (`--paid`) read a test Solana wallet's secret key from `X402_DYNAMIC_SOLANA_SECRET_KEY` (never written to results or logs), print the most the run could move, and refuse to run above 1 USDC. Tampered payments are built with the `@x402/svm` client with one thing changed. Run `npm ci --prefix dynamic` once first.
+- Rate-limit case 6-3 runs only with `--rate-limit-count` (at most 60) and `--rate-limit-interval-ms`.
+- Results go to `docs/dynamic/results/<host>-<date>.md`, one row per request.
+
 ## Tools
 
 All tools are read-only. None of them pays, signs, or receives or holds private keys or wallet credentials.

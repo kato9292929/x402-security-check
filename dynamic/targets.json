@@ -1,0 +1,16 @@
+{
+  "note": "Hosts the dynamic check may send requests to. Nothing is sent to a host that is not listed here.",
+  "targets": [
+    {
+      "host": "jin.x402jp.com",
+      "name": "Japan Inflation Nowcall",
+      "repository": "https://github.com/kato9292929/Japan-Inflation-Nowcast",
+      "procedure": "docs/dynamic/jin-procedure.md",
+      "cases": "jin",
+      "rpc": {
+        "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp": "https://api.mainnet-beta.solana.com",
+        "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1": "https://api.devnet.solana.com"
+      }
+    }
+  ]
+}

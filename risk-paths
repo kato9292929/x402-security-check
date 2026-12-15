@@ -20,6 +20,12 @@ remote/lib/**
 remote/package.json
 remote/package-lock.json
 
+# Dynamic check: what it may send, and to whom
+dynamic/targets.json
+dynamic/lib/**
+dynamic/cases/**
+dynamic/run.mjs
+
 # Data that decides verdicts
 data/advisories.json
 
