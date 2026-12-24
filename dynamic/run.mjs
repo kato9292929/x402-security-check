@@ -11,6 +11,8 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { LimitExceeded, planBudget, rateLimitPlan, usdc } from "./lib/budget.mjs";
 import { send as httpSend } from "./lib/http.mjs";
+import { usdcBalance } from "./lib/balance.mjs";
+import { appendRun, ledgerFile, readLedger, spentAtomic } from "./lib/ledger.mjs";
 import { jstDate, row, writeResults } from "./lib/record.mjs";
 import { resolveTarget, rpcFor, TargetNotAllowed } from "./lib/targets.mjs";
 import { secretForms, WALLET_ENV } from "./lib/wallet.mjs";
@@ -49,17 +51,21 @@ export async function runCheck(args, deps = {}) {
   const pick = (c) => !args.only || args.only.includes(c.id);
   const rl = rateLimitPlan(args.rateLimitCount, args.rateLimitIntervalMs); // throws above 60
   const paid = args.paid ? paidCases.filter(pick) : [];
-  const budget = planBudget(paid); // throws above 1 USDC
+  const out = args.out ?? join(ROOT, "docs", "dynamic", "results");
+  const ledgerPath = ledgerFile(out, target.host);
+  const extraAtomic = paid.some((c) => c.id === "7-2") ? (target.accountRoutes ?? []).reduce((s, r) => s + BigInt(r.maxAtomic ?? 0), 0n) : 0n;
+  const budget = planBudget(paid, { extraAtomic, spentAtomic: paid.length ? spentAtomic(readLedger(ledgerPath)) : 0n }); // throws above 1 USDC, this run or all runs
   const plan = {
     target: target.host,
     unpaid: unpaidCases.filter(pick).map((c) => c.id),
     paid: paid.map((c) => c.id),
     rateLimit: rl ? `${rl.count} 回・間隔 ${rl.intervalMs}ms` : "実行しない（--rate-limit-count と --rate-limit-interval-ms を付けたときだけ）",
     paidTotalUsdc: usdc(budget.total),
+    spentBeforeUsdc: usdc(budget.spent ?? 0n),
   };
   log(`対象: ${plan.target}`);
   log(`決済なし: ${plan.unpaid.join(" ") || "なし"}`);
-  log(`決済あり: ${plan.paid.join(" ") || "なし"}（動きうる合計 ${plan.paidTotalUsdc} USDC、上限 1 USDC）`);
+  log(`決済あり: ${plan.paid.join(" ") || "なし"}（動きうる合計 ${plan.paidTotalUsdc} USDC、これまでの使用 ${plan.spentBeforeUsdc} USDC、累計の上限 1 USDC）`);
   log(`6-3: ${plan.rateLimit}`);
   if (args.plan) return { plan, rows: [] };
 
@@ -117,12 +123,23 @@ export async function runCheck(args, deps = {}) {
           return j.result;
         });
         notes.push(`検証用ウォレット：${wallet.address}`);
+        const balance = async () => {
+          try {
+            return await usdcBalance(ctx.rpc, payments.SOLANA_MAINNET, wallet.address, payments.USDC_MAINNET);
+          } catch {
+            return null;
+          }
+        };
+        const before = await balance();
         for (const c of paid) await runOne(c);
+        const after = await balance();
+        const moved = before !== null && after !== null ? before - after : null;
+        notes.push(`使った金額：${moved === null ? `残高を読めなかった（上限の ${plan.paidTotalUsdc} USDC を使ったものとして記録）` : `${usdc(moved)} USDC（残高 ${usdc(before)} → ${usdc(after)}）`}`);
+        (deps.appendRun ?? appendRun)(ledgerPath, { startedAt: startedAt.toISOString(), plannedAtomic: String(budget.total), movedAtomic: moved === null ? null : String(moved), cases: plan.paid });
       }
     }
   }
 
-  const out = args.out ?? join(ROOT, "docs", "dynamic", "results");
   const file = join(out, `${target.host}-${jstDate(startedAt)}.md`);
   const md = (deps.writeResults ?? writeResults)(file, { target, startedAt, rows, notes, summary: `決済ありの合計の上限：${plan.paidTotalUsdc} USDC` }, secrets);
   log(`結果: ${file}`);

@@ -34,5 +34,5 @@ npm run verify
 
 - `server/src/tools/` … 1ツール1ファイル（`advisories.ts`・`inspect402.ts`・`facilitator.ts`・`probe.ts`・`issues.ts`）
 - `server/src/chains.ts` … ネットワークとトークン（USDC・JPYC）の表。EIP-712 のドメインは表ではなくチェーンから読む
-- `data/issues.json` … 25件の課題と11項目の対応。`tests/issues.test.ts` が SKILL.md の課題 ID と突き合わせる
+- `data/issues.json` … 25件の課題と14項目の対応。`tests/issues.test.ts` が SKILL.md の課題 ID と突き合わせる
 - `tests/` … ネットワークに出ないテスト。外部はすべて `tests/helpers.ts` のローカルのモック（HTTP・JSON-RPC）

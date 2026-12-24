@@ -1,6 +1,6 @@
 # x402 Security Check
 
-Checks the code of an x402 seller's API server — the side that answers 402 and settles per-call payments — on 13 items: the contents of the 402, input checks before settlement, payment order, replays, caching, facilitator results, SDK advisories, paid data leaking through free paths, admin routes and more. It finds the problems a smart-contract audit does not: ones where the seller gives data away unpaid, and ones where a buyer pays and gets nothing.
+Checks the code of an x402 seller's API server — the side that answers 402 and settles per-call payments — on 14 items: the contents of the 402, input checks before settlement, payment order, replays, caching, facilitator results, SDK advisories, paid data leaking through free paths, admin routes, whether the account an operation acts on belongs to the payer, and more. It finds the problems a smart-contract audit does not: ones where the seller gives data away unpaid, and ones where a buyer pays and gets nothing.
 
 It comes in two forms that share the same code:
 
@@ -40,11 +40,11 @@ The skill works without the MCP tools: it then judges from the code and settings
 
 ## Dynamic check (Claude Code only)
 
-The plugin also has the skill `x402-dynamic-check` (`/x402-dynamic-check`). It sends real requests, and with a test wallet real payments, to a live seller and records whether each defense holds. It follows a written procedure per target: for JIN, [`docs/dynamic/jin-procedure.md`](docs/dynamic/jin-procedure.md) (case IDs 1-1 to 6-7). It is not part of the claude.ai connector.
+The plugin also has the skill `x402-dynamic-check` (`/x402-dynamic-check`). It sends real requests, and with a test wallet real payments, to a live seller and records whether each defense holds. It follows a written procedure per target: for JIN, [`docs/dynamic/jin-procedure.md`](docs/dynamic/jin-procedure.md) (40 cases, IDs 1-1 to 7-2). It is not part of the claude.ai connector.
 
 - Requests go only to hosts listed in [`dynamic/targets.json`](dynamic/targets.json) (now `jin.x402jp.com`); any other host stops the run before anything is sent.
 - Unpaid cases need nothing: `node dynamic/run.mjs --host jin.x402jp.com`.
-- Paid cases (`--paid`) read a test Solana wallet's secret key from `X402_DYNAMIC_SOLANA_SECRET_KEY` (never written to results or logs), print the most the run could move, and refuse to run above 1 USDC. Tampered payments are built with the `@x402/svm` client with one thing changed. Run `npm ci --prefix dynamic` once first.
+- Paid cases (`--paid`) read a test Solana wallet's secret key from `X402_DYNAMIC_SOLANA_SECRET_KEY` (never written to results or logs), print the most the run could move, and refuse to run when this run, or this run plus what earlier runs moved (`docs/dynamic/results/<host>-spend.json`), would go above 1 USDC. Tampered payments are built with the `@x402/svm` client with one thing changed. Run `npm ci --prefix dynamic` once first.
 - Rate-limit case 6-3 runs only with `--rate-limit-count` (at most 60) and `--rate-limit-interval-ms`.
 - Results go to `docs/dynamic/results/<host>-<date>.md`, one row per request.
 
@@ -54,7 +54,7 @@ All tools are read-only. None of them pays, signs, or receives or holds private 
 
 | Tool | Input | Returns | Item |
 | - | - | - | - |
-| `x402_security_check` (connector) | — | The check procedure: scope, the 13 items, severity levels, report format | all |
+| `x402_security_check` (connector) | — | The check procedure: scope, the 14 items, severity levels, report format | all |
 | `read_repository` (connector) | public GitHub URL, optional `paths` | x402 source files and hosting / framework configuration with line numbers (up to 35,000 characters), files the x402 code imports, lockfile names; with `paths`, those files | all |
 | `check_sdk_advisories` | plugin: repository path; connector: lockfile contents or a public GitHub URL | x402 SDK versions found in lockfiles (npm, pnpm, yarn, pip, poetry, uv, Pipfile, go.sum) and the ones older than the fixed version in `data/advisories.json`, with file, line and text | 10 |
 | `inspect_402` | URL, method (GET/HEAD/POST), optional body, optional listed price | The status without any payment header and the decoded `PAYMENT-REQUIRED` (v2 header or v1 body). Per `accepts` entry: amount in token units, network/asset match, the token's EIP-712 name/version (and `DOMAIN_SEPARATOR` when present) read over a public RPC and compared with `extra`, and whether an input definition is published. Other statuses are returned as they are | 2 |
@@ -180,7 +180,7 @@ Run on 2026-11-20 against a public Base Sepolia demo seller, over MCP stdio, wit
 
 ## Scope
 
-The check covers the seller's API server code: HTTP handlers, x402 middleware settings, CDN and hosting settings, and dependencies. It is limited to 13 items and is not a full security audit; no findings does not mean no vulnerabilities. Token contracts, buyer-side code and production settings that are not in the repository are not covered.
+The check covers the seller's API server code: HTTP handlers, x402 middleware settings, CDN and hosting settings, and dependencies. It is limited to 14 items and is not a full security audit; no findings does not mean no vulnerabilities. Token contracts, buyer-side code and production settings that are not in the repository are not covered.
 
 ## How it fits with other x402 Inc. products
 

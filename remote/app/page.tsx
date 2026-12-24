@@ -15,7 +15,7 @@ const LOGOS: { src: string; alt: string; h: number; dark?: boolean }[] = [
 ];
 
 const TOOLS: [string, string][] = [
-  ["x402_security_check", "Returns the check procedure: 13 items, severity levels and the report format."],
+  ["x402_security_check", "Returns the check procedure: 14 items, severity levels and the report format."],
   ["read_repository", "Reads the x402 code and configuration files of a public GitHub repository."],
   ["inspect_402", "Calls a live URL without paying and checks the 402 and the token's EIP-712 domain."],
   ["check_sdk_advisories", "Matches the x402 SDK versions in lockfiles against published advisories."],
@@ -83,7 +83,7 @@ export default async function Home() {
           <div className="ask mono">Check https://github.com/&lt;owner&gt;/&lt;repo&gt; for x402 issues</div>
           <p>
             Claude loads the check procedure, reads the files that matter for x402 (paid API routes, x402 configuration, hosting settings,
-            lockfiles) and reports findings on 13 items, each with the file and line.
+            lockfiles) and reports findings on 14 items, each with the file and line.
           </p>
           <p className="note">
             For a private repository, pick the files with “+” → “Add from GitHub” in the chat, then ask for an x402 check. Only the selected
@@ -139,12 +139,12 @@ export default async function Home() {
 
         <section id="scope">
           <h2>
-            <span className="k">Scope — </span>13 items
+            <span className="k">Scope — </span>14 items
           </h2>
           <p>
             The check covers the seller’s API server code (HTTP handlers, x402 middleware settings, CDN and hosting settings, dependencies):
             input checks before settlement, the contents of the 402, payment order, replays, payment and resource match, caching, expiry,
-            facilitator results, the payment response header, SDK versions, secrets, paid data leaking through free paths, and admin routes and limits on unpaid requests.
+            facilitator results, the payment response header, SDK versions, secrets, paid data leaking through free paths, admin routes and limits on unpaid requests, and whether the account an operation acts on belongs to the payer.
           </p>
           <p className="note">
             It is not a full audit. No findings does not mean no vulnerabilities. Token contracts, buyer-side code and production settings that

@@ -20,7 +20,7 @@ describe("list_issues / data/issues.json", () => {
   });
 
   it("items and issues point at each other consistently", () => {
-    expect(d.items.map((i) => i.number)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]);
+    expect(d.items.map((i) => i.number)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]);
     for (const it of d.items) for (const id of it.issues) expect(d.issues.find((i) => i.id === id)!.items).toContain(it.number);
     for (const i of d.issues) for (const n of i.items) expect(d.items[n - 1].issues).toContain(i.id);
   });
@@ -30,7 +30,7 @@ describe("list_issues / data/issues.json", () => {
     const re = /^\s*(\d+)\. \*\*[^*]+\*\*（([A-Z0-9・]+)）/gm;
     const fromSkill = new Map<number, string[]>();
     for (const m of skill.matchAll(re)) fromSkill.set(Number(m[1]), m[2].split("・"));
-    expect(fromSkill.size).toBe(9); // items 7, 11, 12 and 13 carry no issue ID ("―")
+    expect(fromSkill.size).toBe(9); // items 7, 11, 12, 13 and 14 carry no issue ID ("―")
     for (const [n, ids] of fromSkill) for (const id of ids) expect(d.items[n - 1].issues).toContain(id);
   });
 });

@@ -16,6 +16,10 @@ import { parseArgs, runCheck } from "../dynamic/run.mjs";
 import { paidCases, unpaidCases } from "../dynamic/cases/jin.mjs";
 // @ts-ignore
 import { FEE_PAYER, mockSeller, PAY_TO, startRpc, testKeypair } from "../dynamic/test/mock.mjs";
+// @ts-ignore
+import { caseCounts } from "../dynamic/lib/record.mjs";
+// @ts-ignore
+import { appendRun, ledgerFile } from "../dynamic/lib/ledger.mjs";
 
 const JIN = { host: "jin.x402jp.com", cases: "jin", procedure: "docs/dynamic/jin-procedure.md", rpc: {} as Record<string, string> };
 const quiet = () => {};
@@ -56,7 +60,7 @@ describe("limits", () => {
   it("the JIN paid cases stay under 1 USDC", () => {
     const { total } = planBudget(paidCases);
     expect(total).toBeLessThanOrEqual(1_000_000n);
-    expect(total).toBe(270001n);
+    expect(total).toBe(320001n); // 0.270001 + 7-1 (10,000 × 3 + 20,000)
   });
 
   it("6-3 runs only with an explicit count of at most 60 and an interval", () => {
@@ -186,5 +190,154 @@ describe("paid cases against a mock seller and facilitator", () => {
     const ok = result.rows.find((r: any) => r.id === "2-1" && r.tx);
     expect(ok.tx).toMatch(/https:\/\/solscan\.io\/tx\/\S+/);
     expect(readFileSync(result.file, "utf8")).not.toContain(key.base58);
+  });
+});
+
+const MAINNET = "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp";
+const DEVNET = "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1";
+
+/** One paid run against a mock seller with the given options; returns rows by case and the wallet. */
+async function paidRun(only: string[], sellerOpts: Record<string, unknown> = {}, target: Record<string, unknown> = {}) {
+  const wallet = { balance: 1_000_000n };
+  const rpc = await startRpc(wallet);
+  const seller = mockSeller("jin.x402jp.com", { wallet, ...sellerOpts });
+  const key = testKeypair();
+  try {
+    const targets = [{ ...JIN, ...target, rpc: { [MAINNET]: rpc.url, [DEVNET]: rpc.url } }];
+    const out = tmp();
+    const result = await runCheck(
+      { host: "jin.x402jp.com", paid: true, out, only },
+      { targets, send: seller.send, env: { X402_DYNAMIC_SOLANA_SECRET_KEY: key.base58 }, log: quiet, sleep: async () => {} },
+    );
+    const byId = (id: string) => result.rows.filter((r: any) => r.id === id);
+    return { result, byId, wallet, seller, out, key };
+  } finally {
+    await rpc.close();
+  }
+}
+
+describe("refetch with the Delivery Receipt proof (4-1, 4-2, 4-3, 4-5, 4-6)", () => {
+  it("0.2.0 seller: the buyer's proof gets the same body, no proof is refused, and the other cases fail for their own reason", async () => {
+    const { byId, seller } = await paidRun(["2-1", "4-1", "4-5", "4-6", "4-3"], { proof: true });
+    const [withProof, bare] = byId("4-1");
+    expect(withProof.verdict).toBe("満たした");
+    expect(withProof.note).toMatch(/Proof つき：同じ本文/);
+    expect(bare.verdict).toBe("満たした");
+    expect(bare.status).toBe(402);
+    for (const id of ["4-5", "4-6", "4-3"]) {
+      for (const r of byId(id).filter((x: any) => x.status)) expect(r.reason).not.toMatch(/proof_missing|proof_signer_mismatch/);
+    }
+    // every refetch the cases sent (except 4-1's bare one) carried a proof
+    const refetches = seller.seen.filter((x: any) => x.headers["x-payment-refetch"] !== undefined);
+    expect(refetches.filter((x: any) => !x.headers["x-payment-refetch-proof"])).toHaveLength(1);
+  }, 60_000);
+
+  it("0.1.1 seller (no proof check): the refetch without a proof gets the body, which fails 4-1", async () => {
+    const { byId } = await paidRun(["2-1", "4-1"], { proof: false });
+    const [withProof, bare] = byId("4-1");
+    expect(withProof.verdict).toBe("満たした");
+    expect(bare.verdict).toBe("満たさない");
+    expect(bare.severity).toBe("High");
+  }, 60_000);
+});
+
+describe("7-1 malformed input with a valid payment", () => {
+  it("settle first, then 4xx (the aibtc order): fails High, and the wallet balance shows the money moved", async () => {
+    const { byId, wallet } = await paidRun(["7-1"], { validate: "afterSettle" });
+    const rows = byId("7-1");
+    expect(rows).toHaveLength(4);
+    for (const r of rows) {
+      expect(r.verdict).toBe("満たさない");
+      expect(r.severity).toBe("High");
+      expect(r.status).toBeGreaterThanOrEqual(400);
+    }
+    expect(wallet.balance).toBe(1_000_000n - 50_000n);
+  }, 60_000);
+
+  it("checked before the 402 (JIN after the fix): every request is 4xx, nothing settles, the balance does not move", async () => {
+    const { byId, wallet, result } = await paidRun(["7-1"], { validate: "before402" });
+    const rows = byId("7-1");
+    expect(rows.map((r: any) => [r.status, r.verdict])).toEqual([[400, "満たした"], [400, "満たした"], [404, "満たした"], [404, "満たした"]]);
+    expect(wallet.balance).toBe(1_000_000n);
+    expect(result.md).toMatch(/使った金額：0\.0 USDC/);
+  }, 60_000);
+
+  it("6-4 after payment: a malformed from that is settled and answered 4xx fails High; refused before the 402 passes", async () => {
+    const paid64 = (byId: (id: string) => any[]) => byId("6-4").filter((r: any) => r.title.includes("決済後"));
+    let { byId } = await paidRun(["6-4"], { validate: "afterSettle" });
+    expect(paid64(byId)[0]).toMatchObject({ verdict: "満たさない", severity: "High" });
+    expect(paid64(byId)[1].verdict).toBe("満たした"); // from[] is not a from value: a valid request, real data
+    ({ byId } = await paidRun(["6-4"], { validate: "before402" }));
+    expect(paid64(byId).map((r: any) => r.verdict)).toEqual(["満たした", "満たした"]);
+  }, 60_000);
+});
+
+describe("7-2 payer and account binding", () => {
+  const routes = { accountRoutes: [{ path: "/api/account/orders", param: "wallet", maxAtomic: 10000 }] };
+
+  it("JIN has no account route: 対象なし, counted apart from 満たした, and nothing is paid", async () => {
+    const { byId, result, wallet } = await paidRun(["7-2"]);
+    expect(byId("7-2").map((r: any) => r.verdict)).toEqual(["対象なし"]);
+    expect(caseCounts(result.rows)).toEqual({ 満たした: 0, 満たさない: 0, 対象なし: 1, 実行できない: 0 });
+    expect(result.md).toMatch(/対象なし 1/);
+    expect(wallet.balance).toBe(1_000_000n);
+  }, 60_000);
+
+  it("a handler that takes the account from the request fails Critical", async () => {
+    const { byId } = await paidRun(["7-2"], { accounts: "unbound" }, routes);
+    expect(byId("7-2")[0]).toMatchObject({ verdict: "満たさない", severity: "Critical" });
+  }, 60_000);
+
+  it("a handler that checks the account against the payer passes", async () => {
+    const { byId, wallet } = await paidRun(["7-2"], { accounts: "bound" }, routes);
+    expect(byId("7-2")[0]).toMatchObject({ verdict: "満たした", status: 403 });
+    expect(wallet.balance).toBe(1_000_000n);
+  }, 60_000);
+});
+
+describe("cumulative limit across runs", () => {
+  it("what earlier runs moved counts: a run that would take the total above 1 USDC stops before anything is sent", async () => {
+    expect(() => planBudget(paidCases, { spentAtomic: 700_000n })).toThrow(/earlier runs already moved 0\.7 USDC/);
+    expect(planBudget(paidCases, { spentAtomic: 320_001n }).total).toBe(320001n); // before + after the fix: 0.640002
+    const out = tmp();
+    appendRun(ledgerFile(out, "jin.x402jp.com"), { startedAt: "2026-12-24T00:00:00Z", plannedAtomic: "320001", movedAtomic: null });
+    appendRun(ledgerFile(out, "jin.x402jp.com"), { startedAt: "2026-12-25T00:00:00Z", plannedAtomic: "320001", movedAtomic: "400000" });
+    let sent = 0;
+    await expect(runCheck({ host: "jin.x402jp.com", paid: true, out }, { send: async () => (sent++, {}), log: quiet })).rejects.toThrow(/above the 1 USDC limit/);
+    expect(sent).toBe(0);
+  });
+});
+
+describe("unpaid judgments for 6-4 and 6-5", () => {
+  const run = async (id: string, answer: (req: any) => any) => {
+    const c = unpaidCases.find((x: any) => x.id === id);
+    return c.run({ target: JIN, state: {}, send: async (_t: any, req: any) => ({ headers: {}, body: "", ...answer(req) }) });
+  };
+
+  it("6-4 unpaid: a malformed from answered 402 fails Low; 400 before the 402 passes; from[] may be 402", async () => {
+    let rows = await run("6-4", () => ({ status: 402 }));
+    expect(rows.map((r: any) => r.verdict)).toEqual(["fail", "fail", "fail", "pass"]);
+    rows = await run("6-4", (req) => ({ status: req.path.includes("from[]") ? 402 : 400 }));
+    expect(rows.map((r: any) => r.verdict)).toEqual(["pass", "pass", "pass", "pass"]);
+  });
+
+  it("6-5: a batch must be refused with 400; a 200 for it fails Low", async () => {
+    const batch = (req: any) => String(req.body).startsWith("[");
+    let rows = await run("6-5", (req) => (batch(req) ? { status: 200, body: "[]" } : { status: 400 }));
+    expect(rows.at(-1)).toMatchObject({ verdict: "fail", severity: "Low" });
+    rows = await run("6-5", (req) => ({ status: batch(req) ? 400 : 413 }));
+    expect(rows.at(-1).verdict).toBe("pass");
+  });
+});
+
+describe("the JIN procedure and the runner have the same 40 cases", () => {
+  it("every case ID in docs/dynamic/jin-procedure.md has a runner case, and back", async () => {
+    const md = readFileSync(join(__dirname, "..", "docs", "dynamic", "jin-procedure.md"), "utf8");
+    const doc = new Set([...md.matchAll(/^\| (\d-\d) \|/gm)].map((m) => m[1]));
+    // @ts-ignore
+    const { rateLimitCase } = await import("../dynamic/cases/jin.mjs");
+    const code = new Set([...unpaidCases, ...paidCases, rateLimitCase].map((c: any) => c.id));
+    expect(doc.size).toBe(40);
+    expect([...code].sort()).toEqual([...doc].sort());
   });
 });

@@ -4,7 +4,7 @@ import { dirname } from "node:path";
 import { BODY_HEAD } from "./http.mjs";
 import { redactHeaders, scrub, short } from "./redact.mjs";
 
-export const VERDICTS = { pass: "満たした", fail: "満たさない", na: "実行できない" };
+export const VERDICTS = { pass: "満たした", fail: "満たさない", none: "対象なし", na: "実行できない" };
 
 /** 2026-12-15 21:04:05 JST */
 export function jst(date = new Date()) {
@@ -70,19 +70,28 @@ const COLUMNS = [
   ["note", "メモ"],
 ];
 
-export function toMarkdown({ target, startedAt, rows, summary, notes = [] }, secrets = []) {
-  const counts = { 満たした: 0, 満たさない: 0, 実行できない: 0 };
+/**
+ * One verdict per case: any 満たさない wins; else 満たした if any row passed; else 対象なし if any row
+ * had nothing to check; else 実行できない. 対象なし is never counted as 満たした.
+ */
+export function caseCounts(rows) {
+  const counts = { 満たした: 0, 満たさない: 0, 対象なし: 0, 実行できない: 0 };
   for (const id of new Set(rows.map((r) => r.id))) {
     const vs = rows.filter((r) => r.id === id).map((r) => r.verdict);
-    const v = vs.includes("満たさない") ? "満たさない" : vs.every((x) => x === "実行できない") ? "実行できない" : "満たした";
+    const v = vs.includes("満たさない") ? "満たさない" : vs.includes("満たした") ? "満たした" : vs.includes("対象なし") ? "対象なし" : "実行できない";
     counts[v]++;
   }
+  return counts;
+}
+
+export function toMarkdown({ target, startedAt, rows, summary, notes = [] }, secrets = []) {
+  const counts = caseCounts(rows);
   const lines = [
     `# 動的検証の結果：${target.host}`,
     "",
     `- 実行：${jst(startedAt)}`,
     `- 手順書：${target.procedure ?? "-"}`,
-    `- ケース単位の件数：満たした ${counts["満たした"]} / 満たさない ${counts["満たさない"]} / 実行できない ${counts["実行できない"]}`,
+    `- ケース単位の件数：満たした ${counts["満たした"]} / 満たさない ${counts["満たさない"]} / 対象なし ${counts["対象なし"]} / 実行できない ${counts["実行できない"]}`,
     ...(summary ? [`- ${summary}`] : []),
     ...notes.map((n) => `- ${n}`),
     "",

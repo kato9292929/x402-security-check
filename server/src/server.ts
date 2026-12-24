@@ -20,7 +20,7 @@ async function run(fn: () => Promise<unknown> | unknown) {
 
 export const INSTRUCTIONS =
   "Read-only tools for the x402-security-check skill (checking an x402 seller's API server). " +
-  "None of them pays, signs or holds keys. They add evidence to the skill's 13 items: " +
+  "None of them pays, signs or holds keys. They add evidence to the skill's 14 items: " +
   "check_sdk_advisories (item 10), inspect_402 (item 2), get_facilitator_signers (item 8), lookup_probe (items 1, 3, 9), list_issues (issue IDs).";
 
 export function createServer(): McpServer {
