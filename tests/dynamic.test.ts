@@ -341,3 +341,14 @@ describe("the JIN procedure and the runner have the same 40 cases", () => {
     expect([...code].sort()).toEqual([...doc].sort());
   });
 });
+
+describe("results", () => {
+  it("a second run on the same day does not overwrite the first", async () => {
+    const out = tmp();
+    const cases = { unpaidCases: [], paidCases: [], rateLimitCase: unpaidCases[0] };
+    const a = await runCheck({ host: "jin.x402jp.com", out }, { cases, send: async () => ({}), log: quiet });
+    const b = await runCheck({ host: "jin.x402jp.com", out }, { cases, send: async () => ({}), log: quiet });
+    expect(b.file).not.toBe(a.file);
+    expect(b.file).toMatch(/-2\.md$/);
+  });
+});

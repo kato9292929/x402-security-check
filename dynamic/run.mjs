@@ -7,6 +7,7 @@
  *   options: --only 5-1,5-2   --out <dir>   --plan (print the plan and the paid total, send nothing)
  *            --expire-wait-s 90 (2-2)
  */
+import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { LimitExceeded, planBudget, rateLimitPlan, usdc } from "./lib/budget.mjs";
@@ -140,7 +141,10 @@ export async function runCheck(args, deps = {}) {
     }
   }
 
-  const file = join(out, `${target.host}-${jstDate(startedAt)}.md`);
+  // A second run on the same day gets -2, -3, ... so an earlier result is never overwritten.
+  const stem = join(out, `${target.host}-${jstDate(startedAt)}`);
+  let file = `${stem}.md`;
+  for (let n = 2; existsSync(file); n++) file = `${stem}-${n}.md`;
   const md = (deps.writeResults ?? writeResults)(file, { target, startedAt, rows, notes, summary: `決済ありの合計の上限：${plan.paidTotalUsdc} USDC` }, secrets);
   log(`結果: ${file}`);
   return { plan, rows, file, md };
