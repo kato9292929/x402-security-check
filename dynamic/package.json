@@ -1,0 +1,12 @@
+{
+  "name": "x402-dynamic-check",
+  "private": true,
+  "type": "module",
+  "description": "Dynamic checks against an x402 seller listed in targets.json. Paid cases use the @x402/svm client.",
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "@solana/kit": "8.6.0",
+    "@x402/core": "2.29.0",
+    "@x402/svm": "2.29.0"
+  }
+}

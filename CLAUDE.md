@@ -20,7 +20,7 @@ npm run verify
 - **スキルは MCP が無くても最後まで動く。** SKILL.md の手順を MCP のツールに依存させない。ツールは根拠を足すだけ。
 - **SKILL.md の本文は持ち主の仕様。** 文言を変えるときは、変更を提案して人の了承を得てから。
 - **`inspect_402` は 402 以外の応答も判断せずにそのまま返す。** 判断はスキルがする。
-- `data/advisories.json` は手で更新する。`npm run update-advisories` は新しい ID を足すだけで、既存の項目は書き換えない。足された項目は summary・issue・item を見直してからコミットする。
+- `data/advisories.json` は手で更新する。`npm run update-advisories` は新しい ID を足すだけで、既存の項目は書き換えない。足された項目は summary・issue・item を見直してからコミットする。毎週の確認は `.github/workflows/advisories.yml` が行い、新しい ID ごとに issue を開く（ファイルは書き換えない）。
 
 ## risk-paths
 
@@ -34,5 +34,5 @@ npm run verify
 
 - `server/src/tools/` … 1ツール1ファイル（`advisories.ts`・`inspect402.ts`・`facilitator.ts`・`probe.ts`・`issues.ts`）
 - `server/src/chains.ts` … ネットワークとトークン（USDC・JPYC）の表。EIP-712 のドメインは表ではなくチェーンから読む
-- `data/issues.json` … 25件の課題と11項目の対応。`tests/issues.test.ts` が SKILL.md の課題 ID と突き合わせる
+- `data/issues.json` … 25件の課題と14項目の対応。`tests/issues.test.ts` が SKILL.md の課題 ID と突き合わせる
 - `tests/` … ネットワークに出ないテスト。外部はすべて `tests/helpers.ts` のローカルのモック（HTTP・JSON-RPC）

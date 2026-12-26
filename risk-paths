@@ -14,6 +14,17 @@ package-lock.json
 server/src/http.ts
 server/src/rpc.ts
 server/src/server.ts
+server/src/net-guard.ts
+remote/app/api/**
+remote/lib/**
+remote/package.json
+remote/package-lock.json
+
+# Dynamic check: what it may send, and to whom
+dynamic/targets.json
+dynamic/lib/**
+dynamic/cases/**
+dynamic/run.mjs
 
 # Data that decides verdicts
 data/advisories.json

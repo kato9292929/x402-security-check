@@ -95,6 +95,21 @@
       "number": 11,
       "title": "秘密情報",
       "issues": []
+    },
+    {
+      "number": 12,
+      "title": "有料のデータが無料の経路から出ない",
+      "issues": []
+    },
+    {
+      "number": 13,
+      "title": "決済以外の管理用の経路",
+      "issues": []
+    },
+{
+      "number": 14,
+      "title": "決済とアカウントの結び付け",
+      "issues": []
     }
   ],
   "issues": [
