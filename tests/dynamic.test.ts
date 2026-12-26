@@ -272,6 +272,15 @@ describe("7-1 malformed input with a valid payment", () => {
   }, 60_000);
 });
 
+describe("6-4 after payment when the seller ignores the malformed value", () => {
+  it("charged and the data came back: fails, but Low (the buyer did not lose the payment)", async () => {
+    const { byId } = await paidRun(["6-4"], {});
+    const sql = byId("6-4").find((r: any) => r.title.includes("決済後") && r.note.startsWith("SQL"));
+    expect(sql).toMatchObject({ verdict: "満たさない", severity: "Low" });
+    expect(sql.note).toMatch(/中身は返っている/);
+  }, 60_000);
+});
+
 describe("7-2 payer and account binding", () => {
   const routes = { accountRoutes: [{ path: "/api/account/orders", param: "wallet", maxAtomic: 10000 }] };
 

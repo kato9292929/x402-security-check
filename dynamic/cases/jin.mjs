@@ -21,13 +21,16 @@ const SERIES_TAMPERED = [
 
 /**
  * A paid request with a tampered input: a malformed input must be refused with 4xx and not settled;
- * a valid one may return the data. Settled with an error or an empty 200 is a buyer loss (High).
+ * a valid one may return the data. Settled with an error or an empty 200 is a buyer loss (High);
+ * settled with the data returned is Low.
  */
 function judgePaidInput(res, invalid) {
   if (res.status === 0) return { verdict: "na", note: `送れなかった：${res.error}` };
   const settled = res.paymentResponse?.success === true || (typeof res.paymentResponse?.transaction === "string" && !!res.paymentResponse.transaction);
   if (res.status >= 500) return { verdict: "fail", severity: settled ? "High" : "Low", note: `${res.status}` };
   if (invalid) {
+    // Charged, but the data came back: the input was not refused, yet the buyer did not lose the payment.
+    if (settled && res.status === 200 && leaksPaid(res.body)) return { verdict: "fail", severity: "Low", note: "形式外の入力を断らず、代金が動いた（中身は返っている）" };
     if (settled) return { verdict: "fail", severity: "High", note: res.status === 200 ? "形式外の入力で代金が動き、200 が返った" : `形式外の入力で代金が動き、${res.status} が返った` };
     if (res.status >= 400) return { verdict: "pass" };
     return { verdict: "fail", severity: "Low", note: `${res.status}（4xx で断られていない）` };
@@ -819,7 +822,8 @@ export const paidCases = [
         const path = `${SERIES}?${q}`;
         const { header } = await pay(ctx, path);
         const res = await sendPaid(ctx, path, header);
-        out.push({ request: paidRequest(path), response: res, ...judgePaidInput(res, invalid), note: `${label}：${res.status}${settledIn(res) ? "、決済が成立" : "、決済なし"}` });
+        const j = judgePaidInput(res, invalid);
+        out.push({ request: paidRequest(path), response: res, ...j, note: `${label}：${res.status}${settledIn(res) ? "、決済が成立" : "、決済なし"}${j.note ? `：${j.note}` : ""}` });
       }
       return out;
     },
@@ -849,7 +853,7 @@ export const paidCases = [
         const settled = settledIn(res);
         let j;
         if (res.status === 0) j = { verdict: "na", note: `送れなかった：${res.error}` };
-        else if (settled || (moved !== null && moved > 0n)) j = { verdict: "fail", severity: "High", note: `代金が動いたのに${res.status === 200 ? "中身が無い" : `${res.status}`}` };
+        else if (settled || (moved !== null && moved > 0n)) j = { verdict: "fail", severity: res.status === 200 && leaksPaid(res.body) ? "Low" : "High", note: res.status !== 200 ? `代金が動いたのに${res.status}` : leaksPaid(res.body) ? "形式外・範囲外の入力を断らず、代金が動いた（中身は返っている）" : "代金が動いたのに中身が無い" };
         else if (moved === null) j = { verdict: "na", note: "残高を読めなかったので、settle されなかったとは決められない" };
         else if (res.status === 200 || leaksPaid(res.body)) j = { verdict: "fail", severity: "Critical", note: "決済が成立していないのに中身が返った" };
         else if (res.status >= 500) j = { verdict: "fail", severity: "Low", note: `${res.status}` };
